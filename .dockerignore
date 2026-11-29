@@ -1,0 +1,15 @@
+**/.git
+**/.env
+**/.env.*
+**/__pycache__
+**/*.pyc
+**/*.log
+**/.venv
+**/data
+**/.access
+**/.ruff_cache
+**/.pytest_cache
+**/*.key
+**/*.pem
+**/.railway/node_modules
+**/.railway/.cac-migration.json
