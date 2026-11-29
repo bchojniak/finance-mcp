@@ -593,7 +593,6 @@ class PluggyClient:
         bill_id: Optional[str] = None,
         limit: int = 50,
         cursor: Optional[str] = None,
-        page: int = 1,
     ) -> dict[str, Any]:
         alias = self._ensure_account_owned(account_id)
         account_uuid = _validate_uuid("account_id", account_id).lower()
@@ -606,43 +605,16 @@ class PluggyClient:
         if normalized_tx_type and normalized_tx_type not in {"DEBIT", "CREDIT"}:
             raise ValueError("tx_type must be 'DEBIT' or 'CREDIT'")
 
+        bill_uuid = _validate_uuid("bill_id", bill_id).lower() if bill_id is not None else None
         clean_query = _strip_accents(query.strip()) if query and query.strip() else None
 
-        if bill_id is not None:
-            bill_uuid = _validate_uuid("bill_id", bill_id).lower()
-            payload = self._request(
-                "GET",
-                "/transactions",
-                params={
-                    "accountId": account_uuid,
-                    "billId": bill_uuid,
-                    "from": clean_from,
-                    "to": clean_to,
-                    "page": page,
-                    "pageSize": min(500, max(limit, 50)),
-                },
-            )
-            raw_items = payload.get("results") or []
-            filtered = self._filter_transactions(raw_items, clean_query, normalized_tx_type)
-            sliced = [self._summarize_transaction(alias, tx) for tx in filtered[:limit]]
-            total_pages = payload.get("totalPages") or 1
-            return {
-                "connection": alias,
-                "account_id": account_uuid,
-                "transactions": sliced,
-                "returned": len(sliced),
-                "page": page,
-                "total_pages": total_pages,
-                "has_more": page < total_pages or len(filtered) > limit,
-                "next_cursor": None,
-            }
-
-        # Use /v2/transactions with cursor-based pagination.
+        # Always use /v2/transactions with cursor-based pagination (/transactions returns 410 Gone).
         collected: list[dict[str, Any]] = []
         current_cursor = cursor.strip() if isinstance(cursor, str) and cursor.strip() else None
         next_cursor: Optional[str] = None
         pages_scanned = 0
-        max_pages_to_scan = 5 if (clean_query or normalized_tx_type) else 1
+        has_client_filter = bool(clean_query or normalized_tx_type or bill_uuid)
+        max_pages_to_scan = 5 if has_client_filter else 1
 
         while pages_scanned < max_pages_to_scan:
             params: dict[str, Any] = {
@@ -656,7 +628,9 @@ class PluggyClient:
             pages_scanned += 1
             next_cursor = _extract_after_cursor(payload.get("next"))
 
-            filtered = self._filter_transactions(raw_items, clean_query, normalized_tx_type)
+            filtered = self._filter_transactions(
+                raw_items, clean_query, normalized_tx_type, bill_uuid
+            )
             for tx in filtered:
                 collected.append(self._summarize_transaction(alias, tx))
                 if len(collected) >= limit:
@@ -680,11 +654,17 @@ class PluggyClient:
         items: list[dict[str, Any]],
         normalized_query: Optional[str],
         tx_type: Optional[str],
+        bill_uuid: Optional[str] = None,
     ) -> list[dict[str, Any]]:
         out = []
         for tx in items:
             if tx_type and str(tx.get("type") or "").upper() != tx_type:
                 continue
+            if bill_uuid:
+                cc = tx.get("creditCardMetadata")
+                tx_bill = cc.get("billId") if isinstance(cc, dict) else None
+                if not isinstance(tx_bill, str) or tx_bill.strip().lower() != bill_uuid:
+                    continue
             if normalized_query:
                 merchant = tx.get("merchant")
                 merchant_parts = []

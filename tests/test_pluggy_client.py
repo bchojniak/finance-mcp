@@ -115,6 +115,25 @@ def make_mock_client():
         if path == "/v2/transactions":
             if params.get("after") == "opaque-cursor-1":
                 return httpx.Response(200, json={"results": [], "next": None})
+            if params.get("accountId") == XP_CARD_ACCT:
+                return httpx.Response(
+                    200,
+                    json={
+                        "results": [
+                            {
+                                "id": "tx-bill-1",
+                                "accountId": XP_CARD_ACCT,
+                                "date": "2026-11-20T12:00:00Z",
+                                "description": "UBER *TRIP",
+                                "amount": 55.0,
+                                "currencyCode": "BRL",
+                                "type": "DEBIT",
+                                "creditCardMetadata": {"billId": BILL_ID},
+                            }
+                        ],
+                        "next": None,
+                    },
+                )
             return httpx.Response(
                 200,
                 json={
@@ -145,24 +164,7 @@ def make_mock_client():
             )
 
         if path == "/transactions":
-            return httpx.Response(
-                200,
-                json={
-                    "results": [
-                        {
-                            "id": "tx-bill-1",
-                            "accountId": XP_CARD_ACCT,
-                            "date": "2026-11-20T12:00:00Z",
-                            "description": "UBER *TRIP",
-                            "amount": 55.0,
-                            "currencyCode": "BRL",
-                            "type": "DEBIT",
-                            "creditCardMetadata": {"billId": BILL_ID},
-                        }
-                    ],
-                    "totalPages": 1,
-                },
-            )
+            return httpx.Response(410, json={"message": "Deprecated"})
 
         if path == "/bills":
             return httpx.Response(

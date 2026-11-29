@@ -106,12 +106,11 @@ def list_transactions(
     bill_id: Optional[str] = None,
     limit: int = 50,
     cursor: Optional[str] = None,
-    page: int = 1,
 ) -> Dict[str, Any]:
     """List or search transactions for a bank or credit card account.
 
     Copy an account_id from list_accounts. Pass next_cursor from a previous response
-    to paginate through older pages (or page when filtering by bill_id).
+    to paginate through older pages.
 
     Args:
         account_id: Account UUID returned by list_accounts.
@@ -122,10 +121,8 @@ def list_transactions(
         bill_id: Optional credit card bill UUID from list_credit_card_bills.
         limit: Maximum transactions to return (1-100, default 50).
         cursor: Optional opaque next_cursor returned by a previous call.
-        page: 1-based page number when filtering by bill_id (1-100, default 1).
     """
     limit = require_bounded_int("limit", limit, 1, MAX_RESULTS_PER_CALL)
-    page = require_bounded_int("page", page, 1, MAX_PAGE)
     return protect_untrusted_result(
         pluggy.list_transactions(
             account_id=account_id,
@@ -136,7 +133,6 @@ def list_transactions(
             bill_id=bill_id,
             limit=limit,
             cursor=cursor,
-            page=page,
         )
     )
 
