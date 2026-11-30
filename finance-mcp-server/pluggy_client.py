@@ -286,7 +286,6 @@ class PluggyClient:
         with self._ownership_lock:
             if now < self._account_cache_expires_at and account_id in self._account_owners:
                 return self._account_owners[account_id]
-        # Refresh ownership map from configured items.
         mapping: dict[str, str] = {}
         for alias, item_id in self.configured_items().items():
             payload = self._request("GET", "/accounts", params={"itemId": item_id})

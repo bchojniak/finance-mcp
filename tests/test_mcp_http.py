@@ -54,19 +54,16 @@ class McpHttpTests(unittest.TestCase):
                     async with httpx.AsyncClient(
                         transport=transport, base_url="http://127.0.0.1:8000"
                     ) as client:
-                        # 1. Health check works without key
                         resp = await client.get("/healthz")
                         self.assertEqual(resp.status_code, 200)
                         self.assertEqual(resp.json(), {"ok": True})
 
-                        # 2. Anonymous MCP request rejected
                         resp = await client.post(
                             "/mcp",
                             json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
                         )
                         self.assertEqual(resp.status_code, 401)
 
-                        # 3. Authenticated tools/list exposes the 8 read tools
                         headers = {
                             "X-Finance-MCP-Key": KEY,
                             "Accept": "application/json, text/event-stream",
@@ -81,7 +78,6 @@ class McpHttpTests(unittest.TestCase):
                         self.assertEqual(len(names), 8)
                         self.assertNotIn("trigger_sync", names)
 
-                        # 4. Restricted client only sees permitted tool and gets 403 on others
                         restricted_headers = {
                             "X-Finance-MCP-Key": RESTRICTED_KEY,
                             "Accept": "application/json, text/event-stream",
@@ -107,7 +103,6 @@ class McpHttpTests(unittest.TestCase):
                         )
                         self.assertEqual(resp.status_code, 403)
 
-                        # 5. Tool call wraps response with security_notice
                         with patch.object(
                             server_main.pluggy,
                             "list_connections",
@@ -152,7 +147,6 @@ class McpHttpTests(unittest.TestCase):
                     async with httpx.AsyncClient(
                         transport=transport, base_url="http://127.0.0.1:8000"
                     ) as client:
-                        # Read-only client still does not see trigger_sync and gets 403
                         ro_headers = {
                             "X-Finance-MCP-Key": KEY,
                             "Accept": "application/json, text/event-stream",
@@ -178,7 +172,6 @@ class McpHttpTests(unittest.TestCase):
                         )
                         self.assertEqual(resp.status_code, 403)
 
-                        # Sync-granted client sees trigger_sync and can invoke it
                         sync_headers = {
                             "X-Finance-MCP-Key": SYNC_KEY,
                             "Accept": "application/json, text/event-stream",
